@@ -19,7 +19,8 @@ RUN apt update -y \
     python3.13-venv \
     supervisor \
     dos2unix \
-    s3fs
+    s3fs \
+    awscli
 
 # Install Slurm
 RUN apt install -y slurmd slurmdbd slurmctld slurmrestd mpich
@@ -46,6 +47,15 @@ RUN useradd -m -s /bin/bash --no-user-group --gid service-accounts firesrv  && e
 
 ADD --chown=fireuser:users ./build/environment/keys/fireuser.pub /home/fireuser/.ssh/authorized_keys
 ADD --chown=firesrv:service-accounts ./build/environment/keys/firesrv.pub /home/firesrv/.ssh/authorized_keys
+
+# Provision s3 scripts
+COPY ./build/docker/slurm-cluster/s3/env /home/fireuser/.env
+COPY ./build/docker/slurm-cluster/s3/mount.sh /home/fireuser/mount.sh
+RUN chmod +x /home/fireuser/mount.sh
+
+COPY ./build/docker/slurm-cluster/s3/env /home/firesrv/.env
+COPY ./build/docker/slurm-cluster/s3/mount.sh /home/firesrv/mount.sh
+RUN chmod +x /home/firesrv/mount.sh
 
 # Setup SSH keys
 # use the fireuser.pub key also as a trusted ca (used for cscs keygen solution)

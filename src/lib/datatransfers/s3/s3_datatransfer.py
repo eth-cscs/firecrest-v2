@@ -131,9 +131,22 @@ class S3Datatransfer(DataTransferBase):
                     "Statement": [
                         {
                             "Effect": "Allow",
-                            "Action": ["s3:PutObject", "s3:AbortMultipartUpload"],
+                            "Action": ["s3:ListBucket", "s3:GetBucketLocation"],
+                            "Resource": [f"arn:aws:s3:::{bucket_resource}"],
+                        },
+                        {
+                            "Effect": "Allow",
+                            "Action": [
+                                "s3:PutObject",
+                                "s3:AbortMultipartUpload",
+                                "s3:ListBucket",
+                                "s3:GetBucketLocation",
+                                "s3:GetObject",
+                                "s3:PutObject",
+                                "s3:DeleteObject",
+                            ],
                             "Resource": [f"arn:aws:s3:::{bucket_resource}/*"],
-                        }
+                        },
                     ],
                 }
             )
