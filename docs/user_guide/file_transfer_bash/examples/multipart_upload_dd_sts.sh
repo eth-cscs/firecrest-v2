@@ -2,16 +2,16 @@
 set -euo pipefail
 
 # Requires curl with --aws-sigv4, jq, Python 3, and GNU dd.
-if [ "$#" -lt 4 ]; then
-    echo "usage: $0 <data_file> <system> <destination> <env_file> [<scheduler_account>]" >&2
+if [ "$#" -lt 3 ]; then
+    echo "usage: $0 <data_file> <system> <env_file> [<scheduler_account>]" >&2
     exit 1
 fi
 
 DATA_FILE="$1"
 F7T_SYSTEM="$2"
-DESTINATION_PATH="$3"
-ENV_FILE="$4"
-SCHEDULER_ACCOUNT="${5:-staff}"
+DESTINATION_PATH="/tmp/$1" # not used by file transfer
+ENV_FILE="$3"
+SCHEDULER_ACCOUNT="${4:-staff}"
 if [ ! -f "$DATA_FILE" ]; then
     echo "$DATA_FILE not found" >&2
     exit 1
@@ -68,6 +68,12 @@ if ! ACCESS_KEY_ID="$(jq -er '.transferDirectives.stsCredentials.accessKeyId | s
     echo "Upload response did not contain valid STS credentials" >&2
     exit 1
 fi
+
+# expose STS credentials
+echo "ACCESS_KEY_ID='${ACCESS_KEY_ID}'"
+echo "SECRET_ACCESS_KEY='${SECRET_ACCESS_KEY}'"
+echo "SESSION_TOKEN='${SESSION_TOKEN}'"
+
 if ! MAX_PART_SIZE="$(jq -er '.transferDirectives.maxPartSize | select(type == "number" and . > 0 and floor == .)' <<< "$response")"; then
     echo "Upload response did not contain a valid maxPartSize" >&2
     exit 1

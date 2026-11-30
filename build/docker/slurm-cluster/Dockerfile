@@ -51,10 +51,12 @@ ADD --chown=firesrv:service-accounts ./build/environment/keys/firesrv.pub /home/
 # Provision s3 scripts
 COPY ./build/docker/slurm-cluster/s3/env /home/fireuser/.env
 COPY ./build/docker/slurm-cluster/s3/mount.sh /home/fireuser/mount.sh
+RUN chown fireuser:users .env mount.sh
 RUN chmod +x /home/fireuser/mount.sh
 
 COPY ./build/docker/slurm-cluster/s3/env /home/firesrv/.env
 COPY ./build/docker/slurm-cluster/s3/mount.sh /home/firesrv/mount.sh
+RUN chown firesrv:users .env mount.sh
 RUN chmod +x /home/firesrv/mount.sh
 
 # Setup SSH keys
