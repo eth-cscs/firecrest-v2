@@ -13,6 +13,9 @@ from firecrest.config import (
     SSHStaticKeys,
     DataOperation,
     BaseDataTransfer,
+    Auth,
+    Oidc,
+    ProbingService,
 )
 
 
@@ -60,12 +63,35 @@ class UnsafeDataOperation(DataOperation):
     data_transfer: UnsafeS3DataTransfer
 
 
+class UnsafeOidc(Oidc):
+    scopes: Dict[str, str]
+    token_url: str
+    public_key: Optional[str] = Field(None, nullable=True)
+    token_endpoint_auth_method: str = "client_secret_basic"
+    username_claim: str = "preferred_username"
+
+
+class UnsafeAuth(Auth):
+    authentication: UnsafeOidc
+
+
+class UnsafeProbingService(ProbingService):
+    pass
+
+
+class UnsafeProbingServices(CamelModel):
+    services: dict[str, UnsafeProbingService]
+    interval_check: int
+
+
 class UnsafeHPCCluster(HPCCluster):
     service_account: UnsafeServiceAccount
     ssh: UnsafeSSHClientPool
     data_operation: UnsafeDataOperation
+    probing: UnsafeProbingServices
 
 
 class UnsafeSettings(Settings):
+    auth: UnsafeAuth
     ssh_credentials: UnsafeSSHUserKeys
     clusters: List[UnsafeHPCCluster] = []
