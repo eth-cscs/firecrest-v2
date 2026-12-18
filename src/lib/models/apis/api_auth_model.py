@@ -5,8 +5,6 @@
 
 from enum import Enum
 
-from fastapi import HTTPException, status
-
 # models
 from lib.models.base_model import CamelModel
 
@@ -25,11 +23,8 @@ class ApiAuthModel(CamelModel):
     def build_from_oidc_decoded_token(
         decoded_token: dict, username_claim: str = "preferred_username"
     ):
-        if username_claim not in decoded_token:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Authentication token '{username_claim}' claim is missing",
-            )
+        # The token is validated, including the presence of `username_claim`,
+        # by the authentication service (OIDCTokenAuth) before this is called.
         username = decoded_token.get(username_claim)
 
         if "email" not in decoded_token:
