@@ -33,6 +33,8 @@ def _token(secret=SECRET, kid=KID, **claims) -> str:
         "exp": int(time()) + 3600,
         **claims,
     }
+    # A claim passed as None is left out of the token.
+    payload = {k: v for k, v in payload.items() if v is not None}
     return jwt.encode(payload, secret, algorithm="HS256", headers={"kid": kid})
 
 
@@ -62,6 +64,7 @@ REJECTED_TOKENS = {
     "expires too soon": lambda: _token(exp=int(time()) + 1),
     "bad signature": lambda: _token(secret="not-the-right-secret-0123456789abcd"),
     "unknown key": lambda: _token(kid="unknown-kid"),
+    "missing username claim": lambda: _token(preferred_username=None),
     "malformed": lambda: "not-a-jwt",
 }
 

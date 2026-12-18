@@ -125,6 +125,11 @@ class OIDCTokenAuth(AuthenticationService):
                 f"Access token expires too soon (less than {self.min_token_ttl}s remaining)."
             )
 
+        if self.username_claim not in decoded_token:
+            raise _invalid_token(
+                f"Authentication token '{self.username_claim}' claim is missing"
+            )
+
         return ApiAuthModel.build_from_oidc_decoded_token(
             decoded_token=decoded_token, username_claim=self.username_claim
         )
