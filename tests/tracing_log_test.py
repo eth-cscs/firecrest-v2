@@ -53,3 +53,22 @@ async def test_backend_log_accumulates_every_command_in_a_request(
     commands = [entry["command"] for entry in backend_log]
     assert any("sacct" in command for command in commands)
     assert any("squeue" in command for command in commands)
+
+
+def test_backend_logging_outside_a_request_is_a_no_op():
+    # Health checks run SSH and Slurm REST calls in the background, outside
+    # any request: logging those calls must not require a request context.
+    from starlette_context import context
+
+    from lib.loggers.tracing_log import (
+        get_tracing_backend_log,
+        get_tracing_data,
+        log_backend_command,
+        log_backend_http_scheduler,
+    )
+
+    assert not context.exists()
+    log_backend_command("scontrol ping", 0)
+    log_backend_http_scheduler("http://slurm/ping", 200)
+    assert get_tracing_backend_log() is None
+    assert get_tracing_data("backend") == ""

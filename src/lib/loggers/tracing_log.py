@@ -36,15 +36,16 @@ def set_tracing_data(key: str, value: str) -> None:
 
 
 # Retrieve value from context data map, return empty string if key does not exist
+# (or there is no request context, e.g. in background health checks)
 def get_tracing_data(key: str) -> str:
-    if key in context:
+    if context.exists() and key in context:
         return context[key]
     return ""
 
 
 # Get detailed backend logging list
 def get_tracing_backend_log() -> list | None:
-    if "backend" in context:
+    if context.exists() and "backend" in context:
         try:
             return json.loads(get_tracing_data("backend"))
         except (json.JSONDecodeError, TypeError):
