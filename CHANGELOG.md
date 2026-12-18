@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [2.7.0]
 
+### Security
+
+- ***⚠️ API Breaking*** A rejected access token is no longer echoed back to the client. Authentication failures (invalid, expired or expiring signature, unknown key, inactive user, or an audience FirecREST does not accept, for a token that may still be valid elsewhere) returned the token in an `auth-token` response header. They now answer with `WWW-Authenticate: Bearer error="invalid_token"`, as required by [RFC 6750 section 3](https://www.rfc-editor.org/rfc/rfc6750#section-3); the `auth-token` header is no longer sent.
+
 ### Added
 
 - ***⚠️ API Breaking*** New `nodes` health check that periodically fetches the scheduler nodes. With `use_as_cache: true` in its probing settings, `/status/{system_name}/nodes` returns the nodes fetched by the last successful check instead of querying the scheduler on every request, with `cachedAt` set to when the nodes were fetched; when no cached data is available (check not yet run or failed) the scheduler is queried as before and `cachedAt` is `null`.
