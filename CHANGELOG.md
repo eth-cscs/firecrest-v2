@@ -9,12 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- ***⚠️ API Breaking*** New `nodes` health check that periodically fetches the scheduler nodes. With `use_as_cache: true` in its probing settings, `/status/{system_name}/nodes` returns the nodes fetched by the last successful check instead of querying the scheduler on every request, with `cachedAt` set to when the nodes were fetched; when no cached data is available (check not yet run or failed) the scheduler is queried as before and `cachedAt` is `null`.
 - The `offset` query parameter of `GET .../ops/view` now accepts negative
   values, resolved relative to the end of the file at read time (e.g.
   `offset=-100` returns the window starting 100 bytes before EOF).
 
 ### Changed
 
+- Health checks now run their scheduler and SSH commands with the probing `timeout` of the service instead of `ssh.timeout.command_execution` and `scheduler.timeout`, so they can be given more time than regular requests. A probing timeout of `null` now falls back to the 10s default instead of disabling the timeout. For services checked over SSH the probing timeout must be lower than `ssh.timeout.idle_timeout` minus `ssh.timeout.process_setup`, otherwise the configuration is rejected.
+- ***⚠️ API Breaking*** Added `PLANNED` node state. Slurm nodes reserved by the backfill scheduler for a pending job (`PLANNED`/`PLND`) are now reported as `PLANNED` instead of `UNKNOWN`.
 - ***⚠️ API Breaking*** `GET .../ops/view` response now nests its content
   under `output` as an object: `output.content`.
 
@@ -27,7 +30,64 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   Previously `output` was the raw file content.
 
+### Fixed
+
+- Fixed demo launcher
+
+
+## [2.6.3]
+
+### Fixed
+
+- Fixed missing quoting of close multipart protocol call in job s3-uploader-multipart.
+
+## [2.6.2]
+
+### Security
+
+- Filesystem operations now shell-quote every caller-supplied path, name and
+  argument before it reaches the login node. The `ops/*` commands (`ls`, `rm`,
+  `mkdir`, `chmod`, `chown`, `stat`, `file`, `checksum`, `head`, `tail`, `dd`,
+  `symlink`, `base64` upload/download and `compress`/`extract`) and the
+  `transfer/*` job scripts (`mv`, `cp`, `rm`, `compress`, `extract`, the S3 and
+  streamer transfers) previously interpolated the path into a single-quoted
+  shell word with no escaping, so a name containing a single quote broke out of
+  the quoting and the rest ran as a shell command on the login node as the user
+  the token maps to — including names that already exist in a shared directory,
+  which run when another user operates on them. Arguments are now passed through
+  `shlex.quote`; the job templates render them with a `shell_quote` filter and
+  no longer HTML-escape (which silently corrupted `&` and `'` in valid names).
+
+### Added
+
+- Added logging of errors when health checks fail. Before, errors were omitted in the logs.
+- Added configurable bucket name prefix for S3 data transfer operation
+- Job submission accepts resource requests (`nodes`, `tasksPerNode`, `cpusPerTask`, `memoryPerNode`, `timeLimit`), since slurmrestd does not parse `#SBATCH` lines. On Slurm over SSH they are passed to `sbatch` as `--nodes`, `--ntasks-per-node`, `--cpus-per-task`, `--mem` and `--time`; on PBS to `qsub` as `-l select=<nodes>:ncpus=…:mpiprocs=…:ompthreads=…:mem=…`, `-l place=scatter` and `-l walltime`. Since a `select` replaces the one in the job script, PBS only gets it when `nodes` is set, and `tasksPerNode`, `cpusPerTask` or `memoryPerNode` without `nodes` are rejected with `400`.
+- Jobs report `time.submission`, `time.totalCpu`, `allocationCpus`, `requestedMemory`, `maxRss`, `allocationGpus` and `consumedEnergy` where the scheduler provides them (Slurm REST and PBS).
+- Nodes report the drain/down `reason` (the node `comment` on PBS); reservations report `nodeCount` and whether they are a `maintenance` reservation.
+
+### Fixed
+
+- Use a custom field delimiter for Slurm CLI commands to fix parsing when job names contain |.
+- User accounts (`/status/{system_name}/userinfo`) are no longer reported truncated: `sacctmgr` printed account names longer than 10 characters as e.g. `project-a+`, which then failed job submission with an invalid account. Both `sacctmgr` lookups now use parsable output (`--parsable2`), so the default account is also matched correctly. An account associated with several partitions is listed once, with both the SSH and the slurmrestd backend.
+- Scheduler health check no longer fails with `KeyError: 'pinged'` against Slurm 26.05 (slurmrestd data_parser v0.0.45), where the `pinged`/`mode` ping fields were removed in favour of the boolean `responding`/`primary` introduced in v0.0.44. Both response shapes are accepted; the `scontrol ping` (SSH) path is unchanged.
+- Added `httpx2` as a runtime dependency so Authlib's OAuth2 client (used by the health checker) no longer falls back to the deprecated `httpx` package, which emitted an `AuthlibDeprecationWarning`.
+- Replaced fastapi deprecated enum 'HTTP_413_REQUEST_ENTITY_TOO_LARGE' with 'HTTP_413_CONTENT_TOO_LARGE'.
+- Replaced deprecated MinIO container with RustFS in Docker Compose for demo/development.
+- Fixed multipart-upload bash scripts, making them work with current F7T version.
+- Replaced deprecated environment variables `KEYCLOAK_ADMIN` and `KEYCLOAK_ADMIN_PASSWORD` in `keycloak.env` environment file for demo / development deployment.
+- `GET /filesystem/{system_name}/ops/view` no longer fails with `400` when the `size` query parameter is omitted and the system's `max_ops_file_size` is below 5 MiB. When omitted, `size` now defaults to `max_ops_file_size`. Explicit `size` values are validated as before.
+- Fixed Slurm CLI node state parsing when multiple states are provided (e.g. MIXED+PLANNED).
+- PBS job and reservation times (`time.start`, `startTime`, `endTime`) were off by the difference between the cluster's and FirecREST's time zones. `qstat` and `pbs_rstat` print local times without a zone; they are now run with `TZ=UTC` and read as UTC.
+- PBS node `freeMemory` and `allocMemory` are now reported in MiB, as for Slurm. They were in bytes, computed with decimal multipliers although PBS sizes are binary.
+- Slurm REST node `cpuLoad` is now the load average, as over SSH. slurmrestd reports it multiplied by 100.
+- Demo use cases: fixed packages for critical and high vulnerabilities ([CVE-2026-102268](https://www.cve.org/CVERecord?id=CVE-2026-102268), [CVE-2026-48526](https://www.cve.org/CVERecord?id=CVE-2026-48526), [CVE-2026-102271](https://www.cve.org/CVERecord?id=CVE-2026-102271), and [CVE-2026-102267](https://www.cve.org/CVERecord?id=CVE-2026-102267), among others moderates and lows).
+
 ## [2.6.1]
+
+### Added
+
+- Added SSH process_setup timeout. A timeout for opening the SSH channel and dispatching the exec request for a command.
 
 ### Changed
 
@@ -36,6 +96,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   threshold, so lowering it makes the check more permissive: tokens with
   as little as 5 seconds left are now accepted, where 30 seconds was
   previously required.
+
+
+## [2.7.0]
+
+### Added
+### Changed
+- ***⚠️ API Breaking*** Added tracing capability for multiple backend commands per request. Log entry backend is now of type list of objects.
+### Fixed
+
+
 
 ## [2.6.0]
 

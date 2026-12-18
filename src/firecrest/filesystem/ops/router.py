@@ -297,12 +297,12 @@ async def get_view(
         use_cache=False,
     ),
     size: Annotated[
-        int,
+        int | None,
         Query(
             alias="size",
-            description="Value, in bytes, of the size of data to be retrieved from the file.",
+            description="Value, in bytes, of the size of data to be retrieved from the file. Defaults to the system's `max_ops_file_size`.",
         ),
-    ] = 5 * 1024 * 1024,  # Default to 5 MiB
+    ] = None,
     offset: Annotated[
         int,
         Query(
@@ -319,16 +319,20 @@ async def get_view(
     username = ApiAuthHelper.get_auth().username
     access_token = ApiAuthHelper.get_access_token()
 
+    max_ops_file_size = system.data_operation.max_ops_file_size
+    if size is None:
+        size = max_ops_file_size
+
     if size <= 0:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="`size` value must be an integer value greater than 0",
         )
 
-    if size > system.data_operation.max_ops_file_size:
+    if size > max_ops_file_size:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"`size` value must be less than {system.data_operation.max_ops_file_size} bytes",
+            detail=f"`size` value must be less than {max_ops_file_size} bytes",
         )
 
     view = DdCommand(
@@ -625,7 +629,7 @@ async def get_download(
 
         if len(file_content) > system.data_operation.max_ops_file_size:
             raise HTTPException(
-                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                status_code=status.HTTP_413_CONTENT_TOO_LARGE,
                 detail="File to download is too large.",
             )
 
@@ -666,7 +670,7 @@ async def post_upload(
 
     if len(raw_content) > system.data_operation.max_ops_file_size:
         raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
             detail="File to upload is too large.",
         )
 

@@ -126,17 +126,18 @@ class SlurmRestClient(SlurmBaseClient):
                 for k, v in job_description.environment.items()
             ]
 
-        post_data = {**{"job": job_description.model_dump(exclude_none=True)}}
+        job = job_description.model_dump(exclude_none=True)
+        # slurmrestd takes the node count as a string (it also accepts ranges)
+        if "nodes" in job:
+            job["nodes"] = str(job["nodes"])
+        post_data = {**{"job": job}}
 
         if Version(self.api_version) < Version("0.0.41"):
             # Note: starting from version "0.0.41" the script field is included in the job description
             # to allow back compatibility for version older than that we keep the old json format
+            job.pop("script", None)
             post_data = {
-                **{
-                    "job": job_description.model_dump(
-                        exclude={"script"}, exclude_none=True
-                    )
-                },
+                **{"job": job},
                 **{"script": job_description.script},
             }
 
@@ -313,9 +314,11 @@ class SlurmRestClient(SlurmBaseClient):
                 return True
             await _slurm_unexpected_response(response)
 
-    async def get_nodes(self, username: str, jwt_token: str) -> List[SlurmNode] | None:
+    async def get_nodes(
+        self, username: str, jwt_token: str, timeout: int | None = None
+    ) -> List[SlurmNode] | None:
         client = await self.get_aiohttp_client()
-        timeout = aiohttp.ClientTimeout(total=self.timeout)
+        timeout = aiohttp.ClientTimeout(total=timeout or self.timeout)
         headers = _slurm_headers(username, jwt_token, self.username_claim)
         url = f"{self.api_url}/slurm/v{self.api_version}/nodes"
         async with client.get(
@@ -329,7 +332,7 @@ class SlurmRestClient(SlurmBaseClient):
             nodes_result = await response.json()
             if len(nodes_result["nodes"]) == 0:
                 return None
-        return nodes_result["nodes"]
+        return [SlurmNode.model_validate(node) for node in nodes_result["nodes"]]
 
     async def get_reservations(
         self, username: str, jwt_token: str
@@ -399,26 +402,28 @@ class SlurmRestClient(SlurmBaseClient):
             log_backend_http_scheduler(url, response.status)
             if response.status != status.HTTP_200_OK:
                 await _slurm_unexpected_response(response)
-            accounts = []
+            # One association is returned per partition/cluster: list each
+            # account once, as default if any of its associations is
+            accounts_by_name = {}
             result = await response.json()
-            if "associations" in result:
-                for association in result["associations"]:
-                    accounts.append(
-                        {
-                            "name": association["account"],
-                            "default": (True if association["is_default"] else False),
-                        }
-                    )
-            if accounts:
-                accounts = [
-                    SlurmAccounts.model_validate(account) for account in accounts
-                ]
+            for association in result.get("associations", []):
+                name = association["account"]
+                account = accounts_by_name.setdefault(
+                    name, {"name": name, "default": False}
+                )
+                account["default"] |= bool(association["is_default"])
 
-            return accounts if len(accounts) > 0 else None
+            accounts = [
+                SlurmAccounts.model_validate(account)
+                for account in accounts_by_name.values()
+            ]
+            return accounts or None
 
-    async def ping(self, username: str, jwt_token: str) -> List[SlurmPing] | None:
+    async def ping(
+        self, username: str, jwt_token: str, timeout: int | None = None
+    ) -> List[SlurmPing] | None:
         client = await self.get_aiohttp_client()
-        timeout = aiohttp.ClientTimeout(total=self.timeout)
+        timeout = aiohttp.ClientTimeout(total=timeout or self.timeout)
         headers = _slurm_headers(username, jwt_token, self.username_claim)
         url = f"{self.api_url}/slurm/v{self.api_version}/ping"
         async with client.get(

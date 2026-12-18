@@ -120,6 +120,18 @@ firecrest:
       ##   min_token_ttl: 60
       # min_token_ttl : 5
 
+      ## audience: list of accepted token audiences ("aud" claim). A token is accepted
+      ## when its "aud" claim contains at least one of these, and rejected when it
+      ## carries no "aud" claim at all. If not specified, audience validation is disabled.
+      ## example:
+      ##    audience:
+      ##      - "https://firecrest-api.example.com"
+      ## or, to accept more than one identifier for this same deployment:
+      ##    audience:
+      ##      - "https://firecrest-api.example.com"
+      ##      - "firecrest-api"
+      # audience:
+
     ## Authorization settings via OpenFGA
     # authorization:
       ##   url: endpoint to query the AuthZ service
@@ -211,7 +223,9 @@ firecrest:
         connection: 5
         ## login: timeout (in seconds) used for login via SSH
         login: 5
-        ## command_execution: timeout (in seconds) used for execution of commands via SSH
+        ## process_setup: timeout (in seconds) for opening the SSH channel and dispatching the exec request for a command
+        process_setup: 5
+        ## command_execution: timeout (in seconds) for a command to finish producing output and for its channel to close, once it has started
         command_execution: 5
         ## idle_timeout: Max idle time (seconds) before disconnecting.
         # idle_timeout: 60
@@ -313,7 +327,10 @@ firecrest:
         ## example for one day:
         ##  ttl: 86400
         ttl: 86400
-
+        ## bucket_name_prefix: Optional prefix string to apply to S3 bucket names.
+        ## example:
+        ##  bucket_name_prefix: "firecrest-transfer-"
+        # bucket_name_prefix: ""
 
       ## Configuration for multipart upload behavior.
       # multipart:

@@ -60,6 +60,7 @@ class APIAuthDependency(AuthDependency):
                 username_claim=settings.auth.authentication.username_claim,
                 jwk_algorithm=settings.auth.authentication.jwk_algorithm,
                 min_token_ttl=settings.auth.authentication.min_token_ttl,
+                audience=settings.auth.authentication.audience,
             )
 
         # Init sigleton authZ services
@@ -269,6 +270,7 @@ class SSHClientDependency:
                 buffer_limit=system.data_operation.max_ops_file_size,
                 connect_timeout=system.ssh.timeout.connection,
                 login_timeout=system.ssh.timeout.login,
+                process_setup_timeout=system.ssh.timeout.process_setup,
                 execute_timeout=system.ssh.timeout.command_execution,
                 idle_timeout=system.ssh.timeout.idle_timeout,
                 max_clients=system.ssh.max_clients,
@@ -453,6 +455,7 @@ class DataTransferDependency:
                             tenant=data_transfer.tenant,
                             ttl=data_transfer.ttl,
                             system_name=system_name,
+                            bucket_name_prefix=data_transfer.bucket_name_prefix,
                         )
 
     # To allow for dependency override eq checks for class equality

@@ -192,6 +192,20 @@ async def sshClient(username, sshkey_private, passphrase, sshkey_cert_public):
     return SSHClient(conn)
 
 
+@app.get("/auth/realms/default/.well-known/openid-configuration")
+def openid_configuration():
+
+    oidc_issuer_url = os.getenv("OIDC_ISSUER_URL", "http://localhost:8025/auth/realms/default")
+
+    return {
+        "issuer": oidc_issuer_url,
+        "authorization_endpoint": f"{oidc_issuer_url}/protocol/openid-connect/auth",
+        "token_endpoint": f"{oidc_issuer_url}/protocol/openid-connect/token",
+        "userinfo_endpoint": f"{oidc_issuer_url}/protocol/openid-connect/userinfo",
+        "jwks_uri": f"{oidc_issuer_url}/certs",
+    }
+
+
 @app.get("/auth/realms/default/protocol/openid-connect/auth")
 def auth(state: str, redirect_uri: str):
     redirect_url = f"{redirect_uri}?state={state}&code=secret-code"

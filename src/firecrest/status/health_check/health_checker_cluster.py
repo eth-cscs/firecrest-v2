@@ -21,6 +21,9 @@ from firecrest.status.health_check.checks.health_check_scheduler import (
 from firecrest.status.health_check.checks.health_check_ssh import (
     SSHHealthCheck,
 )
+from firecrest.status.health_check.checks.health_check_nodes import (
+    NodesHealthCheck,
+)
 from firecrest.status.health_check.checks.health_check_s3 import (
     S3HealthCheck,
 )
@@ -45,6 +48,7 @@ class ClusterHealthChecker:
                 username_claim=settings.auth.authentication.username_claim,
                 jwk_algorithm=settings.auth.authentication.jwk_algorithm,
                 min_token_ttl=settings.auth.authentication.min_token_ttl,
+                audience=settings.auth.authentication.audience,
             )
         else:
             self.token_decoder = token_decoder
@@ -75,6 +79,15 @@ class ClusterHealthChecker:
                         timeout=services[BackendServiceType.scheduler].timeout,
                     )
                     checks += [schedulerCheck.check()]
+
+                if BackendServiceType.nodes in services:
+                    nodesCheck = NodesHealthCheck(
+                        system=self.cluster,
+                        auth=auth,
+                        token=token,
+                        timeout=services[BackendServiceType.nodes].timeout,
+                    )
+                    checks += [nodesCheck.check()]
 
                 if BackendServiceType.ssh in services:
                     sshCheck = SSHHealthCheck(
