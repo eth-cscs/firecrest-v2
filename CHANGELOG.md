@@ -10,11 +10,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - ***⚠️ API Breaking*** New `nodes` health check that periodically fetches the scheduler nodes. With `use_as_cache: true` in its probing settings, `/status/{system_name}/nodes` returns the nodes fetched by the last successful check instead of querying the scheduler on every request, with `cachedAt` set to when the nodes were fetched; when no cached data is available (check not yet run or failed) the scheduler is queried as before and `cachedAt` is `null`.
+- The `offset` query parameter of `GET .../ops/view` now accepts negative
+  values, resolved relative to the end of the file at read time (e.g.
+  `offset=-100` returns the window starting 100 bytes before EOF).
 
 ### Changed
 
 - Health checks now run their scheduler and SSH commands with the probing `timeout` of the service instead of `ssh.timeout.command_execution` and `scheduler.timeout`, so they can be given more time than regular requests. A probing timeout of `null` now falls back to the 10s default instead of disabling the timeout. For services checked over SSH the probing timeout must be lower than `ssh.timeout.idle_timeout` minus `ssh.timeout.process_setup`, otherwise the configuration is rejected.
 - ***⚠️ API Breaking*** Added `PLANNED` node state. Slurm nodes reserved by the backfill scheduler for a pending job (`PLANNED`/`PLND`) are now reported as `PLANNED` instead of `UNKNOWN`.
+- ***⚠️ API Breaking*** `GET .../ops/view` response now nests its content
+  under `output` as an object: `output.content`.
+
+  Response now also includes three new fields:
+  - `output.fileSize`
+  - `output.startOffset` (bytes skipped from BOF to the start of `content`)
+  - `output.endOffset` — distance from EOF to the end of the content window,
+    as a non-positive number of bytes (0 means the window reaches EOF,
+    -100 means 100 bytes remain after the window).
+
+  Previously `output` was the raw file content.
 
 ### Fixed
 

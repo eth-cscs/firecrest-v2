@@ -24,17 +24,17 @@ async def test_view_without_size_is_capped_by_max_ops_file_size(
 ):
     # Without `size`, the view defaults to max_ops_file_size (1 MiB) instead of being rejected.
     command = MockedCommand(
-        stdout="ABCDEFGHIJ",
+        stdout="10\n0\n10\nABCDEFGHIJ",
         stderr="",
         exit_code=0,
-        command="dd if=/home/readme.txt bs=1048576 skip=0 count=2",
+        command="timeout 5 sh -c 'fsize=$(stat -c%s -- \"$1\") || exit 1; off=\"$2\"; if [ \"$off\" -lt 0 ]; then start=$(( fsize + off )); else start=$off; fi; if [ \"$start\" -lt 0 ]; then start=0; fi; if [ \"$start\" -gt \"$fsize\" ]; then start=$fsize; fi; n=$(( fsize - start )); if [ \"$n\" -gt \"$3\" ]; then n=$3; fi; printf '\"'\"'%d\\n%d\\n%d\\n'\"'\"' \"$fsize\" \"$start\" \"$n\"; dd if=\"$1\" bs=65536 iflag=skip_bytes,count_bytes skip=\"$start\" count=\"$n\" status=none' -- /home/readme.txt 0 1048576",
     )
     async with ssh_client.mocked_output([command]):
         response = client.get(
             "/filesystem/cluster-slurm-ssh/ops/view?path=/home/readme.txt"
         )
         assert response.status_code == 200, response.text
-        assert response.json()["output"] == "ABCDEFGHIJ"
+        assert response.json()["output"]["content"] == "ABCDEFGHIJ"
 
 
 async def test_view_with_explicit_size_above_limit_is_rejected(
