@@ -17,8 +17,18 @@ from lib.models import ApiAuthModel
 from lib.models.config_model import DEFAULT_MIN_TOKEN_TTL
 
 
-class OIDCTokenAuth(AuthenticationService):
+def _invalid_token(detail: str) -> HTTPException:
+    # RFC 6750 section 3: a rejected token is answered with a
+    # `WWW-Authenticate` challenge. The token itself is never echoed back:
+    # one rejected here (e.g. for its audience) may still be valid elsewhere.
+    return HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail=detail,
+        headers={"WWW-Authenticate": 'Bearer error="invalid_token"'},
+    )
 
+
+class OIDCTokenAuth(AuthenticationService):
     public_keys = {}
 
     def __init__(
@@ -85,7 +95,7 @@ class OIDCTokenAuth(AuthenticationService):
             if identifier:
                 self.public_keys[identifier] = jwk.construct(key, algorithm=algorithm)
 
-    def _validate_audience(self, decoded_token: dict, access_token: str):
+    def _validate_audience(self, decoded_token: dict):
         if not self.audience:
             return
 
@@ -96,11 +106,7 @@ class OIDCTokenAuth(AuthenticationService):
             token_aud = []
 
         if set(self.audience).isdisjoint(token_aud):
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Access token audience is missing or not accepted.",
-                headers={"auth-token": access_token},
-            )
+            raise _invalid_token("Access token audience is missing or not accepted.")
 
     def auth_from_token(self, access_token: str):
         token_header = jwt.get_unverified_header(access_token)
@@ -111,14 +117,17 @@ class OIDCTokenAuth(AuthenticationService):
         options = {"verify_signature": True, "verify_aud": False, "verify_exp": True}
         decoded_token = jwt.decode(token=access_token, key=public_key, options=options)
 
-        self._validate_audience(decoded_token, access_token)
+        self._validate_audience(decoded_token)
 
         exp = decoded_token.get("exp")
         if exp is not None and (exp - time()) < self.min_token_ttl:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail=f"Access token expires too soon (less than {self.min_token_ttl}s remaining).",
-                headers={"auth-token": access_token},
+            raise _invalid_token(
+                f"Access token expires too soon (less than {self.min_token_ttl}s remaining)."
+            )
+
+        if self.username_claim not in decoded_token:
+            raise _invalid_token(
+                f"Authentication token '{self.username_claim}' claim is missing"
             )
 
         return ApiAuthModel.build_from_oidc_decoded_token(
@@ -129,27 +138,11 @@ class OIDCTokenAuth(AuthenticationService):
         try:
             auth = self.auth_from_token(access_token)
             if not auth.is_active():
-                raise HTTPException(
-                    status_code=status.HTTP_401_UNAUTHORIZED,
-                    detail="Inactive authentication",
-                    headers={"auth-token": access_token},
-                )
+                raise _invalid_token("Inactive authentication")
             return auth
         except ExpiredSignatureError as exc:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Access token expired",
-                headers={"auth-token": access_token},
-            ) from exc
+            raise _invalid_token("Access token expired") from exc
         except JWTError as exc:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Access token is invalid.",
-                headers={"auth-token": access_token},
-            ) from exc
+            raise _invalid_token("Access token is invalid.") from exc
         except KeyError as exc:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Token's public key not found.",
-                headers={"auth-token": access_token},
-            ) from exc
+            raise _invalid_token("Token's public key not found.") from exc

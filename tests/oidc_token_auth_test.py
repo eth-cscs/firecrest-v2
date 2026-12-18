@@ -32,7 +32,7 @@ AUD_B = "https://firecrest-b.example.com"
 def _rejected(audience, claims) -> bool:
     auth = OIDCTokenAuth(public_certs=[], audience=audience)
     try:
-        auth._validate_audience(claims, "the-access-token")
+        auth._validate_audience(claims)
     except HTTPException:
         return True
     return False
