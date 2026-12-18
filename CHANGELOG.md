@@ -14,6 +14,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Health checks now run their scheduler and SSH commands with the probing `timeout` of the service instead of `ssh.timeout.command_execution` and `scheduler.timeout`, so they can be given more time than regular requests. A probing timeout of `null` now falls back to the 10s default instead of disabling the timeout. For services checked over SSH the probing timeout must be lower than `ssh.timeout.idle_timeout` minus `ssh.timeout.process_setup`, otherwise the configuration is rejected.
+- ***⚠️ API Breaking*** Added `PLANNED` node state. Slurm nodes reserved by the backfill scheduler for a pending job (`PLANNED`/`PLND`) are now reported as `PLANNED` instead of `UNKNOWN`.
+
+### Fixed
+
+- Fixed demo launcher
+
+
+## [2.6.3]
+
+### Fixed
+
+- Fixed missing quoting of close multipart protocol call in job s3-uploader-multipart.
 
 ## [2.6.2]
 
@@ -70,6 +82,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   threshold, so lowering it makes the check more permissive: tokens with
   as little as 5 seconds left are now accepted, where 30 seconds was
   previously required.
+
+
+## [2.7.0]
+
+### Added
+### Changed
+- ***⚠️ API Breaking*** Added tracing capability for multiple backend commands per request. Log entry backend is now of type list of objects.
+### Fixed
+
+
 
 ## [2.6.0]
 
