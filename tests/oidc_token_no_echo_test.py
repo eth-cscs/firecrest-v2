@@ -18,6 +18,7 @@ from jose.jwk import construct as jwk_construct
 from firecrest.dependencies import APIAuthDependency
 from lib.auth.authN.OIDC_token_auth import OIDCTokenAuth
 from lib.helpers.api_auth_helper import ApiAuthHelper
+from lib.models import ApiAuthModel
 
 KID = "no-echo-test-key"
 SECRET = "no-echo-test-secret-0123456789abcdef"
@@ -78,6 +79,22 @@ async def test_rejected_token_is_not_echoed(oidc_auth, case):
 
     exc = exc_info.value
     assert exc.status_code == 401
+    assert exc.headers == {"WWW-Authenticate": CHALLENGE}
+    assert token not in str(exc.detail)
+
+
+async def test_inactive_user_token_is_not_echoed(oidc_auth, monkeypatch):
+    # The token itself is valid; it is rejected after decoding because the
+    # authenticated user is inactive. Tokens always build an active user,
+    # so the inactive state has to be forced.
+    monkeypatch.setattr(ApiAuthModel, "is_active", lambda self: False)
+    token = _token()
+    with pytest.raises(HTTPException) as exc_info:
+        await oidc_auth.authenticate(token)
+
+    exc = exc_info.value
+    assert exc.status_code == 401
+    assert exc.detail == "Inactive authentication"
     assert exc.headers == {"WWW-Authenticate": CHALLENGE}
     assert token not in str(exc.detail)
 
